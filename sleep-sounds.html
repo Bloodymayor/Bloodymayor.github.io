@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Программа для сна</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ===================== RESET & BASE ===================== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0c14;
+  --bg2: #10131f;
+  --bg3: #161b2e;
+  --surface: rgba(255,255,255,0.04);
+  --surface-hover: rgba(255,255,255,0.07);
+  --surface-active: rgba(140,120,255,0.12);
+  --border: rgba(255,255,255,0.07);
+  --border-active: rgba(140,120,255,0.5);
+  --accent: #8c78ff;
+  --accent2: #b8adff;
+  --accent-glow: rgba(140,120,255,0.25);
+  --text: #e8e4f8;
+  --text-muted: rgba(232,228,248,0.45);
+  --text-dim: rgba(232,228,248,0.25);
+  --star: rgba(255,255,255,0.6);
+  --font-display: 'DM Serif Display', serif;
+  --font-body: 'DM Sans', sans-serif;
+  --r: 14px;
+  --r-sm: 8px;
+}
+
+html { font-size: 16px; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 300;
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ===================== STARFIELD ===================== */
+#stars-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+}
+
+/* ===================== LAYOUT ===================== */
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+/* ===================== HEADER ===================== */
+.header {
+  text-align: center;
+  margin-bottom: 2.5rem;
+  animation: fadeDown 0.8s ease both;
+}
+
+.moon-wrap {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 1.25rem;
+  position: relative;
+}
+
+.moon-glow {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+
+.moon-svg { position: relative; z-index: 1; }
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.header h1 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin-bottom: 0.4rem;
+}
+
+.header p {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  font-style: italic;
+  font-family: var(--font-display);
+}
+
+/* ===================== SECTION LABEL ===================== */
+.section-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 0.75rem;
+}
+
+/* ===================== SOUNDS GRID ===================== */
+.sounds-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 2rem;
+}
+
+.sound-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 1rem 0.75rem 0.875rem;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+  text-align: center;
+  user-select: none;
+  position: relative;
+  overflow: hidden;
+  animation: fadeUp 0.6s ease both;
+}
+
+.sound-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 0%, var(--accent-glow), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.sound-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
+.sound-card:hover::before { opacity: 0.5; }
+
+.sound-card.active {
+  background: var(--surface-active);
+  border-color: var(--border-active);
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+.sound-card.active::before { opacity: 1; }
+
+.sound-icon {
+  font-size: 1.75rem;
+  display: block;
+  margin-bottom: 0.5rem;
+  line-height: 1;
+}
+
+.sound-name {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text);
+  display: block;
+  margin-bottom: 0.625rem;
+}
+
+.vol-wrap {
+  display: none;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.sound-card.active .vol-wrap { display: block; }
+
+/* ===================== MUSIC SECTION ===================== */
+.music-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 2rem;
+}
+
+.music-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 0.875rem 1rem;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  animation: fadeUp 0.6s ease both;
+}
+
+.music-card:hover { background: var(--surface-hover); }
+
+.music-card.active {
+  background: var(--surface-active);
+  border-color: var(--border-active);
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+.music-indicator {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+
+.music-card.active .music-indicator {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.music-indicator svg { width: 12px; height: 12px; fill: var(--text-dim); transition: fill 0.2s; }
+.music-card.active .music-indicator svg { fill: white; }
+
+.music-info { flex: 1; min-width: 0; }
+.music-name { font-size: 0.875rem; font-weight: 500; color: var(--text); }
+.music-desc { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.waveform span {
+  width: 3px;
+  height: 4px;
+  background: var(--text-dim);
+  border-radius: 2px;
+  transition: height 0.15s ease, background 0.2s;
+}
+
+.music-card.active .waveform span { background: var(--accent2); }
+
+/* ===================== PLAYER BAR ===================== */
+.player {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 1rem 1.125rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  animation: fadeUp 0.6s 0.2s ease both;
+}
+
+.play-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+.play-btn:hover { background: var(--accent2); transform: scale(1.05); }
+.play-btn:active { transform: scale(0.97); }
+.play-btn svg { width: 18px; height: 18px; fill: white; transition: transform 0.1s; }
+
+.player-info { flex: 1; min-width: 0; }
+.player-status { font-size: 0.8125rem; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-timer { font-size: 0.75rem; color: var(--text-muted); margin-top: 3px; }
+
+.vol-block { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.vol-block svg { width: 14px; height: 14px; stroke: var(--text-dim); flex-shrink: 0; }
+.vol-val { font-size: 0.75rem; color: var(--text-muted); min-width: 32px; text-align: right; }
+
+/* ===================== TIMER ===================== */
+.timer-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 1.5rem;
+}
+
+.timer-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 0.6rem 0.25rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.timer-btn:hover { background: var(--surface-hover); color: var(--text); border-color: rgba(255,255,255,0.15); }
+
+.timer-btn.active {
+  background: var(--surface-active);
+  border-color: var(--border-active);
+  color: var(--accent2);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* ===================== FADE TOGGLE ===================== */
+.fade-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toggle-wrap {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.toggle-track {
+  width: 38px;
+  height: 20px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  position: relative;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.toggle-wrap.on .toggle-track {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.toggle-thumb {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  top: 2px;
+  left: 3px;
+  transition: left 0.2s;
+}
+
+.toggle-wrap.on .toggle-thumb { left: 21px; }
+
+.fade-label { font-size: 0.8125rem; color: var(--text-muted); }
+
+/* ===================== RANGE INPUTS ===================== */
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 3px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent-glow);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: none; cursor: pointer; }
+
+/* ===================== ANIMATIONS ===================== */
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* stagger sound cards */
+.sound-card:nth-child(1) { animation-delay: 0.05s; }
+.sound-card:nth-child(2) { animation-delay: 0.1s; }
+.sound-card:nth-child(3) { animation-delay: 0.15s; }
+.sound-card:nth-child(4) { animation-delay: 0.2s; }
+.sound-card:nth-child(5) { animation-delay: 0.25s; }
+.sound-card:nth-child(6) { animation-delay: 0.3s; }
+
+.music-card:nth-child(1) { animation-delay: 0.1s; }
+.music-card:nth-child(2) { animation-delay: 0.15s; }
+.music-card:nth-child(3) { animation-delay: 0.2s; }
+.music-card:nth-child(4) { animation-delay: 0.25s; }
+
+/* ===================== SCROLLBAR ===================== */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="moon-wrap">
+      <div class="moon-glow"></div>
+      <svg class="moon-svg" width="72" height="72" viewBox="0 0 72 72" fill="none">
+        <circle cx="36" cy="36" r="28" fill="#1a1640"/>
+        <path d="M44 18c-11.046 0-20 8.954-20 20s8.954 20 20 20c2.14 0 4.21-.34 6.15-.96C45.2 60.2 39 62 32.3 62 20.03 62 10 51.97 10 39.7c0-12.27 10.03-22.3 22.3-22.3 3.8 0 7.38.99 10.47 2.73-.92.1-1.85.18-2.77.18z" fill="#6d5ae0" opacity="0.9"/>
+        <circle cx="50" cy="18" r="2.5" fill="#b8adff" opacity="0.6"/>
+        <circle cx="56" cy="28" r="1.8" fill="#b8adff" opacity="0.4"/>
+        <circle cx="58" cy="16" r="1.2" fill="#b8adff" opacity="0.3"/>
+      </svg>
+    </div>
+    <h1>Программа для сна</h1>
+    <p>Звуки природы и расслабляющая музыка</p>
+  </div>
+
+  <!-- SOUNDS -->
+  <div class="section-label">Звуки природы</div>
+  <div class="sounds-grid" id="sounds-grid"></div>
+
+  <!-- MUSIC -->
+  <div class="section-label">Музыка без слов</div>
+  <div class="music-list" id="music-list"></div>
+
+  <!-- PLAYER -->
+  <div class="player">
+    <button class="play-btn" id="play-btn" onclick="togglePlay()">
+      <svg id="play-icon" viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+    </button>
+    <div class="player-info">
+      <div class="player-status" id="status-text">Выберите звуки для воспроизведения</div>
+      <div class="player-timer" id="countdown-text">Таймер не установлен</div>
+    </div>
+    <div class="vol-block">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+      </svg>
+      <input type="range" min="0" max="100" value="70" id="master-vol" style="width:72px" oninput="setMasterVol(this.value)">
+      <span class="vol-val" id="master-vol-val">70%</span>
+    </div>
+  </div>
+
+  <!-- TIMER -->
+  <div class="section-label">Таймер отключения</div>
+  <div class="timer-grid" id="timer-grid"></div>
+
+  <!-- FADE -->
+  <div class="fade-row">
+    <button class="toggle-wrap on" id="fade-toggle" onclick="toggleFade()">
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+    </button>
+    <span class="fade-label">Постепенное затихание перед выключением</span>
+  </div>
+
+</div>
+
+<script>
+/* ================== STARFIELD ================== */
+(function(){
+  const c = document.getElementById('stars-canvas');
+  const ctx = c.getContext('2d');
+  let stars = [];
+  function resize(){ c.width=innerWidth; c.height=innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  for(let i=0;i<160;i++) stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.2+0.2,a:Math.random(),da:(Math.random()-0.5)*0.003});
+  function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(s=>{
+      s.a = Math.max(0.05, Math.min(1, s.a+s.da));
+      if(s.a<=0.05||s.a>=1) s.da*=-1;
+      ctx.beginPath();
+      ctx.arc(s.x*c.width, s.y*c.height, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(255,255,255,${s.a*0.55})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ================== DATA ================== */
+const SOUNDS = [
+  { id:'rain',    label:'Дождь',   icon:'🌧️' },
+  { id:'thunder', label:'Гроза',   icon:'⛈️' },
+  { id:'fire',    label:'Костёр',  icon:'🔥' },
+  { id:'wind',    label:'Ветер',   icon:'💨' },
+  { id:'birds',   label:'Птицы',   icon:'🐦' },
+  { id:'forest',  label:'Лес',     icon:'🌲' },
+];
+
+const MUSIC = [
+  { id:'ambient',  label:'Эмбиент',             desc:'Тихие пространственные текстуры' },
+  { id:'piano',    label:'Фортепиано',           desc:'Медленные мелодии' },
+  { id:'lofi',     label:'Lo-Fi',                desc:'Мягкие биты для сна' },
+  { id:'binaural', label:'Бинауральные ритмы',   desc:'Дельта-волны 0.5–4 Гц' },
+];
+
+const TIMERS = [
+  { label:'15 мин', val:15*60 },
+  { label:'30 мин', val:30*60 },
+  { label:'1 час',  val:60*60 },
+  { label:'2 часа', val:120*60 },
+];
+
+/* ================== STATE ================== */
+let audioCtx = null;
+let playing = false;
+let masterVol = 0.7;
+let activeTimer = null;
+let timerRemain = 0;
+let timerInterval = null;
+let fadeEnabled = true;
+let activeSounds = {};
+let activeMusic = null;
+let musicNodes = {};
+let visInterval = null;
+let isFading = false;
+
+function getCtx(){
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  return audioCtx;
+}
+
+/* ================== SOUND ENGINES ================== */
+function makeNoise(len, shaper){
+  const ac = getCtx();
+  const buf = ac.createBuffer(1, ac.sampleRate*len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = shaper ? shaper(Math.random()*2-1, i/ac.sampleRate) : (Math.random()*2-1);
+  return buf;
+}
+
+function createRain(vol){
+  const ac = getCtx();
+  const buf = makeNoise(3, v=>v*0.35);
+  const src = ac.createBufferSource(); src.buffer=buf; src.loop=true;
+  const f1 = ac.createBiquadFilter(); f1.type='bandpass'; f1.frequency.value=1400; f1.Q.value=0.4;
+  const f2 = ac.createBiquadFilter(); f2.type='highpass'; f2.frequency.value=900;
+  const gain = ac.createGain(); gain.gain.value = vol*masterVol;
+  src.connect(f1); f1.connect(f2); f2.connect(gain); gain.connect(ac.destination);
+  src.start();
+  return {src, gain, vol};
+}
+
+function createThunder(vol){
+  const ac = getCtx();
+  const buf = makeNoise(3, v=>v*0.3);
+  const src = ac.createBufferSource(); src.buffer=buf; src.loop=true;
+  const f = ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=220; f.Q.value=0.5;
+  const gain = ac.createGain(); gain.gain.value = vol*masterVol*0.45;
+  src.connect(f); f.connect(gain); gain.connect(ac.destination);
+  src.start();
+  let rumbleTimeout;
+  function rumble(){
+    if(!activeSounds['thunder']) return;
+    const r = ac.createOscillator();
+    const rg = ac.createGain();
+    r.frequency.value = 25+Math.random()*50; r.type='sawtooth';
+    rg.gain.setValueAtTime(0, ac.currentTime);
+    rg.gain.linearRampToValueAtTime(vol*masterVol*0.55, ac.currentTime+0.4);
+    rg.gain.exponentialRampToValueAtTime(0.001, ac.currentTime+2.2);
+    r.connect(rg); rg.connect(ac.destination);
+    r.start(); r.stop(ac.currentTime+2.5);
+    rumbleTimeout = setTimeout(rumble, 5000+Math.random()*8000);
+  }
+  rumbleTimeout = setTimeout(rumble, 2000+Math.random()*4000);
+  return {src, gain, vol, rumbleTimeout};
+}
+
+function createFire(vol){
+  const ac = getCtx();
+  const buf = makeNoise(2, (v,t)=>v*0.3*(0.6+0.4*Math.sin(t*2.2+Math.random())));
+  const src = ac.createBufferSource(); src.buffer=buf; src.loop=true;
+  const f = ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=500; f.Q.value=0.7;
+  const lfo = ac.createOscillator(); lfo.frequency.value=0.8;
+  const lfoGain = ac.createGain(); lfoGain.gain.value=100;
+  lfo.connect(lfoGain); lfoGain.connect(f.frequency);
+  const gain = ac.createGain(); gain.gain.value = vol*masterVol*0.55;
+  src.connect(f); f.connect(gain); gain.connect(ac.destination);
+  src.start(); lfo.start();
+  return {src, gain, lfo, vol};
+}
+
+function createWind(vol){
+  const ac = getCtx();
+  const buf = makeNoise(3, v=>v*0.25);
+  const src = ac.createBufferSource(); src.buffer=buf; src.loop=true;
+  const f1 = ac.createBiquadFilter(); f1.type='bandpass'; f1.frequency.value=400; f1.Q.value=0.3;
+  const lfo = ac.createOscillator(); lfo.frequency.value=0.15; lfo.type='sine';
+  const lfoGain = ac.createGain(); lfoGain.gain.value=0.15;
+  lfo.connect(lfoGain); 
+  const gain = ac.createGain(); gain.gain.value = vol*masterVol*0.45;
+  lfoGain.connect(gain.gain);
+  src.connect(f1); f1.connect(gain); gain.connect(ac.destination);
+  src.start(); lfo.start();
+  return {src, gain, lfo, vol};
+}
+
+function createBirds(vol){
+  const ac = getCtx();
+  const masterGain = ac.createGain(); masterGain.gain.value = vol*masterVol;
+  masterGain.connect(ac.destination);
+  let active = true;
+  function chirp(){
+    if(!activeSounds['birds']){ active=false; return; }
+    const baseFreq = 1400+Math.random()*2000;
+    const steps = 2+Math.floor(Math.random()*5);
+    const dur = steps*0.11;
+    const o = ac.createOscillator(); const g = ac.createGain();
+    o.frequency.value = baseFreq; o.type='sine';
+    g.gain.setValueAtTime(0, ac.currentTime);
+    g.gain.linearRampToValueAtTime(vol*masterVol*0.28, ac.currentTime+0.04);
+    for(let i=0;i<steps;i++) o.frequency.setValueAtTime(baseFreq*(1+i*0.09*(Math.random()>0.5?1:-1)), ac.currentTime+i*0.11);
+    g.gain.setValueAtTime(vol*masterVol*0.28, ac.currentTime+dur);
+    g.gain.linearRampToValueAtTime(0, ac.currentTime+dur+0.07);
+    o.connect(g); g.connect(masterGain);
+    o.start(); o.stop(ac.currentTime+dur+0.1);
+    setTimeout(chirp, 600+Math.random()*2800);
+  }
+  chirp();
+  return {gain: masterGain, vol};
+}
+
+function createForest(vol){
+  const ac = getCtx();
+  const buf = makeNoise(2, v=>v*0.18);
+  const src = ac.createBufferSource(); src.buffer=buf; src.loop=true;
+  const f = ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=750; f.Q.value=0.5;
+  const gain = ac.createGain(); gain.gain.value = vol*masterVol*0.35;
+  src.connect(f); f.connect(gain); gain.connect(ac.destination);
+  src.start();
+  return {src, gain, vol};
+}
+
+function makeSoundNode(id, vol){
+  switch(id){
+    case 'rain':    return createRain(vol);
+    case 'thunder': return createThunder(vol);
+    case 'fire':    return createFire(vol);
+    case 'wind':    return createWind(vol);
+    case 'birds':   return createBirds(vol);
+    case 'forest':  return createForest(vol);
+  }
+}
+
+function killSoundNode(id){
+  const n = activeSounds[id]; if(!n) return;
+  try{ if(n.src) n.src.stop(); } catch(e){}
+  try{ if(n.lfo) n.lfo.stop(); } catch(e){}
+  if(n.rumbleTimeout) clearTimeout(n.rumbleTimeout);
+  delete activeSounds[id];
+}
+
+/* ================== MUSIC ENGINES ================== */
+function createAmbient(vol){
+  const ac = getCtx();
+  const mg = ac.createGain(); mg.gain.value = vol*masterVol*0.35; mg.connect(ac.destination);
+  const oscs = [];
+  [55,82.5,110,165,220].forEach((f,i)=>{
+    const o = ac.createOscillator(); const g = ac.createGain();
+    o.frequency.value = f; o.type='sine'; g.gain.value = 0.12/(i+1);
+    const lfo = ac.createOscillator(); const lg = ac.createGain();
+    lfo.frequency.value = 0.05+i*0.03; lg.gain.value = f*0.005;
+    lfo.connect(lg); lg.connect(o.frequency);
+    o.connect(g); g.connect(mg); o.start(); lfo.start();
+    oscs.push(o, lfo);
+  });
+  return {gain:mg, oscs, vol};
+}
+
+function createPiano(vol){
+  const ac = getCtx();
+  const mg = ac.createGain(); mg.gain.value = vol*masterVol*0.4; mg.connect(ac.destination);
+  const scale = [196,220,261,294,329,392,440,523];
+  let step=0, timeout;
+  function playNote(){
+    if(!musicNodes['piano']) return;
+    const chord = [scale[step%scale.length], scale[(step+2)%scale.length]];
+    chord.forEach(freq=>{
+      const o=ac.createOscillator(); const g=ac.createGain();
+      o.frequency.value=freq; o.type='triangle';
+      g.gain.setValueAtTime(0,ac.currentTime);
+      g.gain.linearRampToValueAtTime(0.22,ac.currentTime+0.06);
+      g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+3.5);
+      o.connect(g); g.connect(mg); o.start(); o.stop(ac.currentTime+3.6);
+    });
+    step++;
+    timeout = setTimeout(playNote, 2800+Math.random()*1800);
+  }
+  playNote();
+  return {gain:mg, oscs:[], vol, timeout};
+}
+
+function createLofi(vol){
+  const ac = getCtx();
+  const mg = ac.createGain(); mg.gain.value=vol*masterVol*0.35; mg.connect(ac.destination);
+  const vbuf = makeNoise(1, v=>v*0.018);
+  const vin = ac.createBufferSource(); vin.buffer=vbuf; vin.loop=true;
+  const vf = ac.createBiquadFilter(); vf.type='highpass'; vf.frequency.value=3000;
+  vin.connect(vf); vf.connect(mg); vin.start();
+  const chords = [[130,164,196],[146,174,220],[110,138,174],[123,155,184]];
+  let idx=0, timeout;
+  function playChord(){
+    if(!musicNodes['lofi']){ return; }
+    chords[idx%chords.length].forEach(f=>{
+      const o=ac.createOscillator(); const g=ac.createGain();
+      o.frequency.value=f; o.type='triangle';
+      g.gain.setValueAtTime(0.1,ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+3.8);
+      o.connect(g); g.connect(mg); o.start(); o.stop(ac.currentTime+4);
+    });
+    idx++;
+    timeout = setTimeout(playChord, 3500);
+  }
+  playChord();
+  return {gain:mg, oscs:[vin], vol, timeout};
+}
+
+function createBinaural(vol){
+  const ac = getCtx();
+  const mg = ac.createGain(); mg.gain.value=vol*masterVol*0.4; mg.connect(ac.destination);
+  const merger = ac.createChannelMerger(2);
+  merger.connect(mg);
+  const oL = ac.createOscillator(); const gL = ac.createGain(); gL.gain.value=0.35;
+  const oR = ac.createOscillator(); const gR = ac.createGain(); gR.gain.value=0.35;
+  oL.frequency.value=200; oR.frequency.value=202; // 2Hz delta
+  oL.type='sine'; oR.type='sine';
+  oL.connect(gL); gL.connect(merger,0,0);
+  oR.connect(gR); gR.connect(merger,0,1);
+  oL.start(); oR.start();
+  // carrier hum
+  const base = ac.createOscillator(); const bg = ac.createGain(); bg.gain.value=0.08;
+  base.frequency.value=100; base.type='sine';
+  base.connect(bg); bg.connect(mg); base.start();
+  return {gain:mg, oscs:[oL,oR,base], vol};
+}
+
+function makeMusicNode(id, vol){
+  switch(id){
+    case 'ambient':  return createAmbient(vol);
+    case 'piano':    return createPiano(vol);
+    case 'lofi':     return createLofi(vol);
+    case 'binaural': return createBinaural(vol);
+  }
+}
+
+function killMusicNode(id){
+  const n = musicNodes[id]; if(!n) return;
+  n.oscs && n.oscs.forEach(o=>{ try{o.stop();}catch(e){} });
+  if(n.timeout) clearTimeout(n.timeout);
+  delete musicNodes[id];
+  activeMusic = null;
+}
+
+/* ================== INTERACTIONS ================== */
+function toggleSound(id, card){
+  getCtx();
+  if(activeSounds[id]){
+    killSoundNode(id);
+    card.classList.remove('active');
+  } else {
+    const slider = card.querySelector('input[type=range]');
+    const vol = slider ? slider.value/100 : 0.7;
+    activeSounds[id] = makeSoundNode(id, vol);
+    card.classList.add('active');
+  }
+  updateStatus();
+}
+
+function toggleMusic(id, card){
+  getCtx();
+  document.querySelectorAll('.music-card').forEach(c=>c.classList.remove('active'));
+  if(activeMusic===id){ killMusicNode(id); updateStatus(); return; }
+  if(activeMusic) killMusicNode(activeMusic);
+  activeMusic = id;
+  musicNodes[id] = makeMusicNode(id, 0.7);
+  card.classList.add('active');
+  updateStatus();
+}
+
+function updateStatus(){
+  const labels = [];
+  Object.keys(activeSounds).forEach(id=>{ const s=SOUNDS.find(x=>x.id===id); if(s)labels.push(s.label); });
+  if(activeMusic){ const m=MUSIC.find(x=>x.id===activeMusic); if(m)labels.push(m.label); }
+  const total = labels.length;
+  document.getElementById('status-text').textContent = total===0 ? 'Выберите звуки для воспроизведения' : labels.join(' · ');
+  playing = total>0;
+  updatePlayBtn();
+  if(playing) startVis(); else stopVis();
+}
+
+function togglePlay(){
+  const ac = getCtx();
+  if(ac.state==='suspended'){ ac.resume(); playing=true; }
+  else if(ac.state==='running'){
+    const anyActive = Object.keys(activeSounds).length>0 || activeMusic;
+    if(anyActive){ ac.suspend(); playing=false; }
+  }
+  updatePlayBtn();
+}
+
+function updatePlayBtn(){
+  const svg = document.getElementById('play-icon');
+  const ac = audioCtx;
+  const paused = ac && ac.state==='suspended';
+  svg.innerHTML = paused
+    ? '<polygon points="5,3 19,12 5,21"/>'
+    : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+}
+
+function setMasterVol(v){
+  masterVol = v/100;
+  document.getElementById('master-vol-val').textContent = v+'%';
+  Object.keys(activeSounds).forEach(id=>{ const n=activeSounds[id]; if(n&&n.gain) n.gain.gain.value=n.vol*masterVol; });
+  Object.keys(musicNodes).forEach(id=>{ const n=musicNodes[id]; if(n&&n.gain) n.gain.gain.value=n.vol*masterVol*(id==='ambient'?0.35:0.4); });
+}
+
+/* ================== TIMER ================== */
+function setTimer(val, btn){
+  document.querySelectorAll('.timer-btn').forEach(b=>b.classList.remove('active'));
+  if(activeTimer===val){ activeTimer=null; clearInterval(timerInterval); document.getElementById('countdown-text').textContent='Таймер не установлен'; return; }
+  activeTimer=val; timerRemain=val;
+  btn.classList.add('active');
+  clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    timerRemain--;
+    const m=Math.floor(timerRemain/60), s=timerRemain%60;
+    document.getElementById('countdown-text').textContent = `Выключение через ${m}:${s.toString().padStart(2,'0')}`;
+    if(fadeEnabled && timerRemain<=30 && !isFading && audioCtx){
+      isFading=true;
+      const steps=30; const startVol=masterVol;
+      let step=0;
+      const fi = setInterval(()=>{
+        step++;
+        const frac = 1-step/steps;
+        Object.keys(activeSounds).forEach(id=>{ const n=activeSounds[id]; if(n&&n.gain) n.gain.gain.value=n.vol*startVol*frac; });
+        Object.keys(musicNodes).forEach(id=>{ const n=musicNodes[id]; if(n&&n.gain) n.gain.gain.value=n.vol*startVol*frac*(id==='ambient'?0.35:0.4); });
+        if(step>=steps) clearInterval(fi);
+      },1000);
+    }
+    if(timerRemain<=0){ clearInterval(timerInterval); stopAll(); }
+  },1000);
+}
+
+function stopAll(){
+  Object.keys(activeSounds).forEach(id=>killSoundNode(id));
+  if(activeMusic) killMusicNode(activeMusic);
+  document.querySelectorAll('.sound-card').forEach(c=>c.classList.remove('active'));
+  document.querySelectorAll('.music-card').forEach(c=>c.classList.remove('active'));
+  document.getElementById('status-text').textContent='Воспроизведение завершено';
+  document.getElementById('countdown-text').textContent='Таймер не установлен';
+  playing=false; isFading=false; activeTimer=null;
+  updatePlayBtn(); stopVis();
+}
+
+function toggleFade(){
+  fadeEnabled=!fadeEnabled;
+  document.getElementById('fade-toggle').classList.toggle('on',fadeEnabled);
+}
+
+/* ================== VISUALIZER ================== */
+function startVis(){
+  if(visInterval) return;
+  visInterval = setInterval(()=>{
+    document.querySelectorAll('.waveform span').forEach(b=>{
+      const h = playing ? 4+Math.random()*14 : 4;
+      b.style.height=h+'px';
+    });
+  },130);
+}
+function stopVis(){
+  clearInterval(visInterval); visInterval=null;
+  document.querySelectorAll('.waveform span').forEach(b=>b.style.height='4px');
+}
+
+/* ================== BUILD UI ================== */
+(function buildUI(){
+  // Sounds
+  const sg = document.getElementById('sounds-grid');
+  SOUNDS.forEach(s=>{
+    const card = document.createElement('div');
+    card.className='sound-card'; card.id='card-'+s.id;
+    card.innerHTML=`
+      <span class="sound-icon">${s.icon}</span>
+      <span class="sound-name">${s.label}</span>
+      <div class="vol-wrap"><input type="range" min="0" max="100" value="70" step="1"></div>`;
+    card.querySelector('input').addEventListener('input', e=>{
+      e.stopPropagation();
+      if(activeSounds[s.id]&&activeSounds[s.id].gain) activeSounds[s.id].gain.gain.value=(e.target.value/100)*masterVol;
+    });
+    card.addEventListener('click', e=>{ if(e.target.tagName!=='INPUT') toggleSound(s.id,card); });
+    sg.appendChild(card);
+  });
+
+  // Music
+  const ml = document.getElementById('music-list');
+  MUSIC.forEach(m=>{
+    const card = document.createElement('div');
+    card.className='music-card'; card.id='mcard-'+m.id;
+    card.innerHTML=`
+      <div class="music-indicator">
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+      </div>
+      <div class="music-info">
+        <div class="music-name">${m.label}</div>
+        <div class="music-desc">${m.desc}</div>
+      </div>
+      <div class="waveform">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>`;
+    card.addEventListener('click',()=>toggleMusic(m.id,card));
+    ml.appendChild(card);
+  });
+
+  // Timers
+  const tg = document.getElementById('timer-grid');
+  TIMERS.forEach(t=>{
+    const btn=document.createElement('button');
+    btn.className='timer-btn'; btn.textContent=t.label;
+    btn.addEventListener('click',()=>setTimer(t.val,btn));
+    tg.appendChild(btn);
+  });
+})();
+</script>
+</body>
+</html>
